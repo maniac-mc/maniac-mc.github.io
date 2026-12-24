@@ -1413,7 +1413,7 @@ contains
             do j = 1, residue_info%atom(i)
                 do l = 1, residue_info%types(i)
                     if (residue_info%site_types(i, l) == primary%atoms%types(i, j)) then
-                        tmp_atom_masses_1d = primary%atoms%mass_by_site(i, l)
+                        tmp_atom_masses_1d(j) = primary%atoms%mass_by_site(i, l)
                         cpt = cpt + 1
                     end if
                 end do
