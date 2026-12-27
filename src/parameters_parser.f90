@@ -35,6 +35,8 @@ contains
         integer :: max_atom_type                            ! Maximum atom type index from atom_types array
         integer :: max_pairs                                ! Maximum possible number of unique atom type pairs
         integer :: n_pairs                                  ! Counter for the number of unique atom type pairs found
+        logical, allocatable :: given(:,:)                  ! .true. if the pair is in the parameter file
+        character(len=100) :: msg
 
         ! Determine the maximum atom type index for array allocation
         if (status%reservoir_provided) then
@@ -53,6 +55,11 @@ contains
         pair_coeff%epsilon = 0.0_real64
 
         printed = .false.                                   ! Initialize printed array to false (no pairs logged yet)
+
+        allocate(given(max_atom_type, max_atom_type))       ! Allocate boolean array (2D)
+        given = .false.                                     ! Initialise 'given' element to false
+        val_int1 = 0
+        val_int2 = 0
 
         open(UNIT=INFILE, FILE=path%parameters, STATUS='OLD', ACTION='read')
 
@@ -76,6 +83,12 @@ contains
                 if (ios /= 0) then
                     call abort_run("Failed to read pair_coeff value", 1)
                 end if
+
+            case ("mass", "bond_coeff", "angle_coeff", "dihedral_coeff", "improper_coeff")
+                continue ! valid, but not used here
+
+            case default
+                call warn_user("Unknown keyword in parameter file: " // TRIM(keyword))
             end select
 
             do i = 1, residue_info%number
@@ -92,6 +105,10 @@ contains
                                 ! Also record the symmetric
                                 pair_coeff%sigma(j, i, l, k) = sigma
                                 pair_coeff%epsilon(j, i, l, k) = epsilon
+
+                                ! In addition, in case of getting 0.0 0.0
+                                given(type_i, type_j) = .true.
+                                given(type_j, type_i) = .true.
                             end if
                         end do
                     end do
@@ -101,8 +118,19 @@ contains
 
         close(INFILE)
 
+        ! Every atom type needs its own pair_coeff line
+        do i = 1, residue_info%number
+            do k = 1, residue_info%atom(i)
+                type_i = primary%atoms%types(i, k)
+                if (.not. given(type_i, type_i)) then
+                write(msg, '("Missing pair_coeff for atom type ",I0)') type_i
+                call abort_run(TRIM(msg), 1)
+                end if
+            end do
+        end do
+
         ! If cross parameters are missing, enforce Lorenz-Berthelot rule
-        call apply_lorentz_berthelot()
+        call apply_lorentz_berthelot(given)
 
         ! Print parameters in log
         call log_parameters(path%parameters, n_pairs, pair1, pair2, epsilons, sigmas)
@@ -112,7 +140,9 @@ contains
     !---------------------------------------------------------------
     ! Fill missing cross pair_coeff via Lorentz-Berthelot mixing
     !---------------------------------------------------------------
-    subroutine apply_lorentz_berthelot()
+    subroutine apply_lorentz_berthelot(given)
+
+        logical, intent(in) :: given(:,:)   ! recorded before
 
         integer :: i, j, k, l               ! Loop indices for iterating over residues and atoms
         integer :: type_i, type_j           ! Atom type indices for the current pair of atoms
@@ -135,12 +165,12 @@ contains
                 do j = 1, residue_info%number
                     do l = 1, residue_info%atom(j)
 
-                        ! Detect cross coefficients that are zeros
-                        if ((abs(pair_coeff%epsilon(i,j,k,l)) < tolerance) .and. abs(pair_coeff%sigma(i,j,k,l)) < tolerance) then
+                        ! Detect direct coefficients
+                        type_i = primary%atoms%types(i, k)
+                        type_j = primary%atoms%types(j, l)
 
-                            ! Detect direct coefficients
-                            type_i = primary%atoms%types(i, k)
-                            type_j = primary%atoms%types(j, l)
+                        ! Mix only the pairs that are not in the parameter file
+                        if (.not. given(type_i, type_j)) then
 
                             ! Apply Lorentz-Berthelot rule
                             sigma = (pair_coeff%sigma(i, i, k, k) + pair_coeff%sigma(j, j, l, l)) / 2
@@ -171,7 +201,7 @@ contains
 
                                 pair_coeff%sigma(i,j,k,l) = sigma
                                 pair_coeff%epsilon(i,j,k,l) = epsilon
-                                
+
                             end if
                         end if
                     end do

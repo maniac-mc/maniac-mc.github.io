@@ -1,0 +1,27 @@
+nb_block            0
+nb_step             0
+temperature         300
+
+ewald_tolerance     1e-5
+real_space_cutoff   10
+
+translation_step    1
+rotation_step_angle 0.685
+translation_proba   0.5
+rotation_proba      0.5
+
+begin_residue
+  name          A
+  state         actif
+  types         1
+  names         A
+  nb-atoms      1
+end_residue
+
+begin_residue
+  name          B
+  state         inactif
+  types         2
+  names         B
+  nb-atoms      1
+end_residue
