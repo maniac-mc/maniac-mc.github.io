@@ -19,13 +19,13 @@ contains
 
         ! Allocate required arrays
         call allocate_atom_arrays()
-        
+
         ! Parse input file and populate data
         call read_full_input_file(path%input)
-        
+
         ! Validate and rescale move probabilities
         call rescale_move_probabilities()
-        
+
         ! Print summary to log
         call print_input_summary()
 
@@ -73,9 +73,9 @@ contains
             proba%insertion_deletion = proba%insertion_deletion * scale_factor
             proba%swap = proba%swap * scale_factor
             proba%widom = proba%widom * scale_factor
-        
+
             call warn_user("Move probabilities rescaled to sum to 1.0")
-        
+
         end if
 
         ! Recompute total to validate
@@ -584,8 +584,11 @@ contains
         end if
 
         ! Use provided seed, or generate a new one
-        if (.not. has_seed) call seed_rng(mc_input%seed)
+        if (.not. has_seed .or. mc_input%seed == 0) then
+            call system_clock(mc_input%seed)
+        end if
 
+        call seed_rng(mc_input%seed)
         call sort_residues()
 
     end subroutine parse_input_file

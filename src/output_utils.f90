@@ -744,6 +744,8 @@ contains
         call log_message(msg)
         write(msg, '("Temperature (K): ", F10.2)') thermo%temperature
         call log_message(msg)
+        write(msg, '("Random seed: ", I0)') mc_input%seed
+        call log_message(msg)
         call log_message("")
 
         ! ===== MONTE CARLO =====

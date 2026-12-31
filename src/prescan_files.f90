@@ -111,14 +111,27 @@ contains
             case ('begin_residue')
 
                 in_residue_block = .true.
+                is_active_residue = .false.    ! new
+                max_atom_in_residue = 0        ! new
                 cycle
-            
+
             case ('end_residue')
-            
+
                 in_residue_block = .false.
                 residue_info%number = residue_info%number + 1
+
+                ! Update active / inactive maxima
+                if (is_active_residue) then
+                    if (max_atom_in_residue > max_counts%atoms_active_residue) then
+                        max_counts%atoms_active_residue = max_atom_in_residue
+                    end if
+                else
+                    if (max_atom_in_residue > max_counts%atoms_inactive_residue) then
+                        max_counts%atoms_inactive_residue = max_atom_in_residue
+                    end if
+                end if
                 cycle
-            
+
             end select
 
             if (.not. in_residue_block) cycle
@@ -179,17 +192,6 @@ contains
                 ! Update global maximum
                 if (max_atom_in_residue > max_counts%atoms_per_residue) then
                     max_counts%atoms_per_residue = max_atom_in_residue
-                end if
-
-                ! Update active / inactive maxima
-                if (is_active_residue) then
-                    if (max_atom_in_residue > max_counts%atoms_active_residue) then
-                        max_counts%atoms_active_residue = max_atom_in_residue
-                    end if
-                else
-                    if (max_atom_in_residue > max_counts%atoms_inactive_residue) then
-                        max_counts%atoms_inactive_residue = max_atom_in_residue
-                    end if
                 end if
             end if
         end do
